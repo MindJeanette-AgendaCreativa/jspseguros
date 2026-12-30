@@ -26,6 +26,11 @@ const {
 const { SENDER_EMAIL, ADMIN_ALERT_EMAIL, sendEmail, wrapEmailLayout } = require('../_lib/resendMailer');
 
 const DEFAULT_ADMIN_EMAIL = ADMIN_ALERT_EMAIL;
+const ALLOWED_INITIAL_ADMINS = [
+  'jsp.seguros.eirl@gmail.com',
+  'lafer.mentora@gmail.com',
+  'js0565330@gmail.com'
+];
 
 function parseBody(req) {
   if (!req.body) return {};
@@ -54,6 +59,7 @@ module.exports = async function handler(req, res) {
         authenticated: Boolean(user),
         hasAdmin,
         adminEmailHint: DEFAULT_ADMIN_EMAIL,
+        allowedInitialAdmins: ALLOWED_INITIAL_ADMINS,
         user: user || null,
         diagnostics: diag
       });
@@ -122,12 +128,17 @@ module.exports = async function handler(req, res) {
         return res.status(409).json({ error: 'La cuenta Admin ya está activada. Inicia sesión normalmente.' });
       }
 
+      const requestedEmail = String(body.email || DEFAULT_ADMIN_EMAIL).trim().toLowerCase();
+      if (!ALLOWED_INITIAL_ADMINS.includes(requestedEmail)) {
+        return res.status(403).json({ error: 'Correo no autorizado para activación inicial Admin.' });
+      }
+
       const otpCode = String(crypto.randomInt(100000, 999999));
       const otpHash = crypto.createHash('sha256').update(otpCode).digest('hex');
       const nowMs = Date.now();
 
       await db.collection('crm_otps').doc('initial_admin_setup').set({
-        email: DEFAULT_ADMIN_EMAIL,
+        email: requestedEmail,
         otpHash,
         expiresAt: nowMs + 20 * 60 * 1000,
         used: false,
@@ -137,9 +148,9 @@ module.exports = async function handler(req, res) {
       const html = wrapEmailLayout({
         subtitle: 'Activación de Cuenta Administradora · CRM JSP Seguros',
         bodyHtml: `
-          <h2 style="margin: 0 0 12px; font-size: 19px; color: #152238;">Hola Jeanette,</h2>
+          <h2 style="margin: 0 0 12px; font-size: 19px; color: #152238;">Hola,</h2>
           <p style="font-size: 14.5px; line-height: 1.6; color: #4B5565;">
-            Para activar tu acceso privado de Administradora en <strong>segurosjsp.com/crm</strong>, ingresa el siguiente código de verificación (válido por 20 minutos):
+            Para activar tu acceso de Administrador en <strong>segurosjsp.com/crm</strong> para <strong>${escapeHtml(requestedEmail)}</strong>, ingresa el siguiente código de verificación (válido por 20 minutos):
           </p>
           <div style="text-align: center; margin: 24px 0;">
             <span style="display: inline-block; font-size: 30px; font-weight: 800; letter-spacing: 6px; padding: 14px 28px; background: #FAF8F5; border: 2px solid #059669; border-radius: 12px; color: #152238;">
@@ -152,7 +163,7 @@ module.exports = async function handler(req, res) {
 
       const sent = await sendEmail({
         from: SENDER_EMAIL,
-        to: [DEFAULT_ADMIN_EMAIL],
+        to: [requestedEmail],
         subject: `Código de activación CRM JSP Seguros: ${otpCode}`,
         html
       });
@@ -163,7 +174,7 @@ module.exports = async function handler(req, res) {
 
       return res.status(200).json({
         success: true,
-        message: `Código de verificación enviado a ${DEFAULT_ADMIN_EMAIL}.`
+        message: `Código de verificación enviado a ${requestedEmail}.`
       });
     }
 
@@ -199,10 +210,11 @@ module.exports = async function handler(req, res) {
       }
 
       const nowIso = new Date().toISOString();
+      const adminEmail = ALLOWED_INITIAL_ADMINS.includes(otpData.email) ? otpData.email : DEFAULT_ADMIN_EMAIL;
       const userRef = db.collection('crm_users').doc();
       const newAdmin = {
         name,
-        email: DEFAULT_ADMIN_EMAIL,
+        email: adminEmail,
         phone,
         role: 'admin',
         active: true,

@@ -30,15 +30,23 @@
       <!-- Diagnóstico si falta configurar variable de entorno -->
       <section id="setup-diagnostics" class="diag-box" hidden aria-live="polite"></section>
 
-      <!-- Activación inicial exclusiva de Jeanette (cuando aún no hay Admin) -->
+      <!-- Activación inicial (Fer o Jeanette) cuando aún no hay Admin -->
       <section id="admin-setup-section" hidden>
-        <h1>Activar Acceso Administradora</h1>
+        <h1>Activar Primer Acceso Admin</h1>
         <p class="auth-lead">
-          Primera configuración para <strong>Jeanette Salinas Ponce</strong>. Te enviaremos un código de seguridad único a <strong id="admin-hint-email">jsp.seguros.eirl@gmail.com</strong>.
+          Elige a qué correo autorizado enviamos el código de activación inicial para entrar y configurar el CRM:
         </p>
+        <div class="field" style="margin-bottom: 12px;">
+          <label for="setup-admin-email">Correo Admin Autorizado</label>
+          <select id="setup-admin-email">
+            <option value="lafer.mentora@gmail.com">lafer.mentora@gmail.com (Fer · Admin / Dirección)</option>
+            <option value="jsp.seguros.eirl@gmail.com">jsp.seguros.eirl@gmail.com (Jeanette · Admin Oficial)</option>
+            <option value="js0565330@gmail.com">js0565330@gmail.com (Jeanette · Admin Google)</option>
+          </select>
+        </div>
         <div class="auth-step-actions">
           <button type="button" id="btn-send-admin-otp" class="btn btn-secondary btn-block">
-            Enviar código de verificación al correo de Jeanette
+            Enviar código de verificación al correo elegido
           </button>
         </div>
 
@@ -49,21 +57,21 @@
           </div>
           <div class="field">
             <label for="setup-name">Nombre Completo <span aria-hidden="true">*</span></label>
-            <input type="text" id="setup-name" name="name" value="Jeanette Salinas Ponce" autocomplete="name" required />
+            <input type="text" id="setup-name" name="name" value="Fer (Dirección / Admin)" autocomplete="name" required />
           </div>
           <div class="field">
-            <label for="setup-phone">WhatsApp Oficial <span aria-hidden="true">*</span></label>
+            <label for="setup-phone">WhatsApp / Teléfono <span aria-hidden="true">*</span></label>
             <input type="tel" id="setup-phone" name="phone" value="+56 9 9617 3591" autocomplete="tel" required />
           </div>
           <div class="field">
-            <label for="setup-password">Crear Contraseña Admin (mín. 8 caracteres) <span aria-hidden="true">*</span></label>
+            <label for="setup-password">Crear Contraseña / Código Admin (mín. 8 caracteres) <span aria-hidden="true">*</span></label>
             <div class="password-wrap">
               <input type="password" id="setup-password" name="password" minlength="8" autocomplete="new-password" required />
               <button type="button" class="toggle-pwd-btn" data-toggle-pwd="setup-password" aria-pressed="false" aria-label="Mostrar contraseña">Ver</button>
             </div>
           </div>
           <div id="setup-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
-          <button type="submit" class="btn btn-accent btn-block">Activar CRM como Administradora</button>
+          <button type="submit" class="btn btn-accent btn-block">Activar Acceso Admin y Entrar</button>
         </form>
       </section>
 
@@ -274,30 +282,37 @@
 
         <div class="team-layout">
           <article class="card-panel">
-            <h2>Crear Nueva Ejecutiva</h2>
+            <h2>Crear Acceso (Admin o Ejecutiva)</h2>
             <form id="create-user-form" class="crm-form" novalidate>
               <div class="field">
                 <label for="new-user-name">Nombre Completo <span aria-hidden="true">*</span></label>
-                <input type="text" id="new-user-name" name="name" placeholder="Ej: Camila Rojas" required />
+                <input type="text" id="new-user-name" name="name" placeholder="Ej: Jeanette Salinas Ponce o Camila Rojas" required />
               </div>
               <div class="field">
                 <label for="new-user-email">Correo Electrónico <span aria-hidden="true">*</span></label>
-                <input type="email" id="new-user-email" name="email" placeholder="camila@segurosjsp.com" spellcheck="false" required />
+                <input type="email" id="new-user-email" name="email" placeholder="correo@segurosjsp.com" spellcheck="false" required />
+              </div>
+              <div class="field">
+                <label for="new-user-role">Nivel de Acceso (Rol)</label>
+                <select id="new-user-role">
+                  <option value="executive">Ejecutiva / Vendedora (Solo ve sus propias ventas)</option>
+                  <option value="admin">Admin / Dirección (Ve TODO igual que tú)</option>
+                </select>
               </div>
               <div class="field">
                 <label for="new-user-phone">WhatsApp / Teléfono (para firma en sus correos)</label>
                 <input type="tel" id="new-user-phone" name="phone" placeholder="+56 9 8765 4321" />
               </div>
               <div class="field">
-                <label for="new-user-temp-pwd">Contraseña temporal (opcional; si lo dejas vacío se envía enlace de activación)</label>
-                <input type="text" id="new-user-temp-pwd" name="tempPassword" minlength="8" placeholder="Mínimo 8 caracteres (opcional)" />
+                <label for="new-user-temp-pwd">Código / Contraseña de ingreso (mín. 6 caracteres; opcional si envías enlace)</label>
+                <input type="text" id="new-user-temp-pwd" name="tempPassword" minlength="6" placeholder="Ej: JSP2026 o déjalo vacío para enlace" />
               </div>
               <div class="field-check">
-                <input type="checkbox" id="new-user-send-invite" checked />
-                <label for="new-user-send-invite">Enviar invitación por correo automáticamente</label>
+                <input type="checkbox" id="new-user-send-invite" />
+                <label for="new-user-send-invite">También enviar enlace de acceso por correo</label>
               </div>
               <div id="create-user-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
-              <button type="submit" class="btn btn-accent btn-block">Crear Acceso Ejecutiva</button>
+              <button type="submit" class="btn btn-accent btn-block">Crear Usuario</button>
             </form>
           </article>
 
@@ -644,6 +659,6 @@
 
   <div id="crm-toast" class="crm-toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="/crm.js?v=1.1"></script>
+  <script type="module" src="/crm.js?v=1.2"></script>
 </body>
 </html>

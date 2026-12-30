@@ -589,18 +589,21 @@ function renderTeamTable() {
   tbody.innerHTML = '';
 
   for (const u of state.users) {
+    const isMe = state.user && u.id === state.user.uid;
     const tr = document.createElement('tr');
     tr.innerHTML = `
       <td>
-        <span class="cell-main">${escapeHtml(u.name)}</span>
+        <span class="cell-main">${escapeHtml(u.name)} ${isMe ? '(Tú)' : ''}</span>
         <span class="cell-sub">${escapeHtml(u.email)} ${u.phone ? `· ${escapeHtml(u.phone)}` : ''}</span>
       </td>
-      <td><span class="role-badge ${u.role === 'admin' ? 'is-admin' : ''}">${u.role === 'admin' ? 'Admin' : 'Ejecutiva'}</span></td>
+      <td><span class="role-badge ${u.role === 'admin' ? 'is-admin' : ''}">${u.role === 'admin' ? 'Admin (Total)' : 'Ejecutiva'}</span></td>
       <td><span class="status-pill ${u.active ? 'st-interested' : 'st-not_interested_stop'}">${u.active ? 'Activa' : 'Pausada'}</span></td>
       <td>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          ${u.role !== 'admin' ? `<button type="button" class="btn btn-secondary btn-sm btn-toggle-user" data-user-id="${escapeHtml(u.id)}" data-active="${!u.active}">${u.active ? 'Pausar' : 'Activar'}</button>` : ''}
-          <button type="button" class="btn btn-ghost btn-sm btn-resend-invite" data-user-id="${escapeHtml(u.id)}">Enviar clave</button>
+          ${!isMe ? `<button type="button" class="btn btn-secondary btn-sm btn-toggle-user" data-user-id="${escapeHtml(u.id)}" data-active="${!u.active}">${u.active ? 'Pausar' : 'Activar'}</button>` : ''}
+          ${!isMe ? `<button type="button" class="btn btn-ghost btn-sm btn-toggle-role" data-user-id="${escapeHtml(u.id)}" data-next-role="${u.role === 'admin' ? 'executive' : 'admin'}">${u.role === 'admin' ? 'Pasar a Ejecutiva' : 'Hacer Admin'}</button>` : ''}
+          <button type="button" class="btn btn-ghost btn-sm btn-set-code" data-user-id="${escapeHtml(u.id)}" data-user-name="${escapeHtml(u.name)}">Asignar código</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-resend-invite" data-user-id="${escapeHtml(u.id)}">Enviar enlace</button>
         </div>
       </td>
     `;
@@ -793,11 +796,19 @@ function openDetailModal(quoteId) {
    ============================================================================ */
 function bindEvents() {
   // Activación Admin OTP
+  $('setup-admin-email')?.addEventListener('change', (e) => {
+    const val = e.target.value;
+    if ($('setup-name')) {
+      $('setup-name').value = val === 'lafer.mentora@gmail.com' ? 'Fer (Dirección / Admin)' : 'Jeanette Salinas Ponce';
+    }
+  });
+
   $('btn-send-admin-otp')?.addEventListener('click', async () => {
     try {
+      const email = $('setup-admin-email')?.value || 'lafer.mentora@gmail.com';
       const res = await apiJson('/api/crm/auth', {
         method: 'POST',
-        body: JSON.stringify({ action: 'request_admin_otp' })
+        body: JSON.stringify({ action: 'request_admin_otp', email })
       });
       showFeedback($('setup-feedback'), res.message, false);
     } catch (err) {
@@ -1075,14 +1086,14 @@ function bindEvents() {
         body: JSON.stringify({
           name: $('new-user-name').value.trim(),
           email: $('new-user-email').value.trim(),
+          role: $('new-user-role').value,
           phone: $('new-user-phone').value.trim(),
           tempPassword: $('new-user-temp-pwd').value.trim(),
           sendInvite: $('new-user-send-invite').checked
         })
       });
       $('create-user-form').reset();
-      $('new-user-send-invite').checked = true;
-      showFeedback($('create-user-feedback'), res.inviteSent ? 'Ejecutiva creada e invitación enviada por correo.' : 'Ejecutiva creada correctamente.', false);
+      showFeedback($('create-user-feedback'), res.inviteSent ? 'Usuario creado e invitación enviada por correo.' : 'Usuario creado correctamente. Ya puede ingresar con el código asignado.', false);
       await loadUsers();
     } catch (err) {
       showFeedback($('create-user-feedback'), err.message, true);
@@ -1098,6 +1109,29 @@ function bindEvents() {
       });
       showToast('Estado de usuario actualizado.');
       await loadUsers();
+      return;
+    }
+
+    const roleBtn = e.target.closest('.btn-toggle-role');
+    if (roleBtn) {
+      await apiJson('/api/crm/users', {
+        method: 'PATCH',
+        body: JSON.stringify({ userId: roleBtn.dataset.userId, role: roleBtn.dataset.nextRole })
+      });
+      showToast('Rol actualizado.');
+      await loadUsers();
+      return;
+    }
+
+    const codeBtn = e.target.closest('.btn-set-code');
+    if (codeBtn) {
+      const newCode = prompt(`Asigna el nuevo código / contraseña de ingreso para ${codeBtn.dataset.userName} (mínimo 6 caracteres):`);
+      if (!newCode || newCode.trim().length < 6) return;
+      await apiJson('/api/crm/users', {
+        method: 'PATCH',
+        body: JSON.stringify({ userId: codeBtn.dataset.userId, newTempPassword: newCode.trim() })
+      });
+      showToast('Nuevo código de ingreso guardado.');
       return;
     }
 
