@@ -124,6 +124,7 @@
 
         <nav aria-label="Secciones del CRM" class="crm-nav">
           <button type="button" class="crm-tab active" data-tab="quotes" aria-current="page">Cotizaciones</button>
+          <button type="button" class="crm-tab" data-tab="policies">Base de Datos</button>
           <button type="button" class="crm-tab" data-tab="leads">Solicitudes Web <span id="leads-count-pill" class="count-pill" hidden>0</span></button>
           <button type="button" class="crm-tab" data-tab="team" id="tab-btn-team" hidden>Equipo (Admin)</button>
         </nav>
@@ -318,6 +319,68 @@
           </article>
         </div>
       </section>
+
+      <!-- TAB 4: BASE DE DATOS DE PÓLIZAS (17 CAMPOS EXACTOS EN FIREBASE + DRIVE) -->
+      <section id="panel-policies" class="crm-panel" hidden>
+        <div class="panel-toolbar">
+          <div>
+            <h1 class="panel-title">Base de Datos de Clientes y Pólizas</h1>
+            <p class="panel-sub">Estructura exacta sincronizada con la planilla de Google Drive de Jeanette.</p>
+          </div>
+          <div class="toolbar-controls">
+            <search>
+              <form class="search-form" onsubmit="return false;">
+                <label for="policies-search" class="visually-hidden">Buscar en base de datos</label>
+                <input type="search" id="policies-search" placeholder="Buscar asegurado, RUT, póliza o compañía..." />
+              </form>
+            </search>
+            <a href="https://docs.google.com/spreadsheets/d/1d0E_QHY7_OhfUg26appcAL4rKnNpQATQ_I2ug52UhpQ/edit" target="_blank" rel="noopener" class="btn btn-secondary btn-sm">Abrir Planilla Drive</a>
+            <button type="button" id="btn-export-policies" class="btn btn-secondary btn-sm">Exportar CSV</button>
+            <button type="button" id="btn-import-policies" class="btn btn-secondary btn-sm">Pegar desde Excel/Sheets</button>
+            <button type="button" id="btn-new-policy" class="btn btn-accent btn-sm">+ Registrar Póliza</button>
+          </div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="policies-table-caption" class="table-wrapper">
+          <table class="crm-table">
+            <caption id="policies-table-caption" class="visually-hidden">Base de datos de clientes y pólizas</caption>
+            <thead>
+              <tr>
+                <th colspan="6"></th>
+                <th colspan="2" style="text-align:center; background:#152238; color:#FFF;">POLIZA</th>
+                <th colspan="3"></th>
+                <th colspan="2" style="text-align:center; background:#152238; color:#FFF;">PRIMAS</th>
+                <th style="text-align:center; background:#152238; color:#FFF;">NUMERO</th>
+                <th colspan="4"></th>
+              </tr>
+              <tr>
+                <th scope="col">ASEGURADO</th>
+                <th scope="col">RUT</th>
+                <th scope="col">FONO</th>
+                <th scope="col">CORREO</th>
+                <th scope="col">COMPAÑÍA</th>
+                <th scope="col">RAMO</th>
+                <th scope="col">ANTIGUA</th>
+                <th scope="col">NUEVA</th>
+                <th scope="col">PLAN</th>
+                <th scope="col">RIESGO</th>
+                <th scope="col">VIGENCIA</th>
+                <th scope="col">ANUAL</th>
+                <th scope="col">MENSUAL</th>
+                <th scope="col">CUOTAS</th>
+                <th scope="col">U$</th>
+                <th scope="col">AGENTE</th>
+                <th scope="col">OBSERVACION</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="policies-tbody"></tbody>
+          </table>
+        </div>
+        <div id="policies-empty" class="empty-state" hidden>
+          <p>Aún no hay registros en esta base de datos. Puedes registrar uno o pegar tus filas desde Google Sheets / Excel.</p>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -504,8 +567,81 @@
     </form>
   </dialog>
 
+  <!-- MODAL 4: REGISTRAR / EDITAR PÓLIZA (17 CAMPOS EXACTOS) -->
+  <dialog id="policy-modal" class="crm-dialog" aria-labelledby="policy-modal-title">
+    <div class="dialog-head">
+      <h1 id="policy-modal-title">Registro en Base de Datos (Firebase)</h1>
+      <button type="button" class="dialog-close" data-close-dialog="policy-modal" aria-label="Cerrar">&times;</button>
+    </div>
+    <form id="policy-form" class="crm-form dialog-body" novalidate>
+      <input type="hidden" id="p-id" value="" />
+      <input type="hidden" id="p-source-quote-id" value="" />
+
+      <div class="grid-2">
+        <div class="field"><label for="p-asegurado">ASEGURADO <span aria-hidden="true">*</span></label><input type="text" id="p-asegurado" required /></div>
+        <div class="field"><label for="p-rut">RUT</label><input type="text" id="p-rut" placeholder="12.345.678-9" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="p-fono">FONO</label><input type="tel" id="p-fono" /></div>
+        <div class="field"><label for="p-correo">CORREO</label><input type="email" id="p-correo" spellcheck="false" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="p-compania">COMPAÑÍA</label><input type="text" id="p-compania" placeholder="Mapfre / Zurich / Renta Nacional / Consorcio / Bice Vida" /></div>
+        <div class="field"><label for="p-ramo">RAMO</label><input type="text" id="p-ramo" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="p-antigua">PÓLIZA ANTIGUA</label><input type="text" id="p-antigua" /></div>
+        <div class="field"><label for="p-nueva">PÓLIZA NUEVA</label><input type="text" id="p-nueva" /></div>
+      </div>
+      <div class="grid-3">
+        <div class="field"><label for="p-plan">PLAN</label><input type="text" id="p-plan" /></div>
+        <div class="field"><label for="p-riesgo">RIESGO</label><input type="text" id="p-riesgo" /></div>
+        <div class="field"><label for="p-vigencia">VIGENCIA</label><input type="text" id="p-vigencia" placeholder="Ej: 01/01/2027" /></div>
+      </div>
+      <div class="grid-3">
+        <div class="field"><label for="p-anual">PRIMA ANUAL</label><input type="text" id="p-anual" /></div>
+        <div class="field"><label for="p-mensual">PRIMA MENSUAL</label><input type="text" id="p-mensual" /></div>
+        <div class="field"><label for="p-cuotas">NÚMERO CUOTAS</label><input type="text" id="p-cuotas" inputmode="numeric" /></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="p-us">U$</label><input type="text" id="p-us" /></div>
+        <div class="field"><label for="p-agente">AGENTE</label><input type="text" id="p-agente" /></div>
+      </div>
+      <div class="field"><label for="p-observacion">OBSERVACION</label><textarea id="p-observacion" rows="2"></textarea></div>
+
+      <div id="policy-form-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="policy-modal">Cancelar</button>
+        <button type="submit" class="btn btn-accent">Guardar en Firebase</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 5: IMPORTAR FILAS DESDE GOOGLE SHEETS / EXCEL -->
+  <dialog id="import-modal" class="crm-dialog" aria-labelledby="import-modal-title">
+    <div class="dialog-head">
+      <h1 id="import-modal-title">Pegar Datos desde Planilla (Google Sheets / Excel)</h1>
+      <button type="button" class="dialog-close" data-close-dialog="import-modal" aria-label="Cerrar">&times;</button>
+    </div>
+    <form id="import-form" class="crm-form dialog-body" novalidate>
+      <p class="hint-text" style="margin:0;">
+        Copia las filas de clientes desde tu planilla (con las 17 columnas exactas: <code>ASEGURADO, RUT, FONO, CORREO, COMPAÑÍA, RAMO, ANTIGUA, NUEVA, PLAN, RIESGO, VIGENCIA, ANUAL, MENSUAL, CUOTAS, U$, AGENTE, OBSERVACION</code>) y pégalas aquí abajo.
+      </p>
+      <div class="field">
+        <label for="import-raw-text">Filas copiadas (separadas por tabulación o punto y coma)</label>
+        <textarea id="import-raw-text" rows="8" placeholder="Pega aquí las filas de tu Excel o Google Sheets..." required></textarea>
+      </div>
+      <div id="import-preview-count" class="hint-text"></div>
+      <div id="import-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="import-modal">Cancelar</button>
+        <button type="submit" class="btn btn-accent">Importar a Firebase</button>
+      </div>
+    </form>
+  </dialog>
+
   <div id="crm-toast" class="crm-toast" role="status" aria-live="polite" hidden></div>
 
-  <script type="module" src="/crm.js?v=1.0"></script>
+  <script type="module" src="/crm.js?v=1.1"></script>
 </body>
 </html>

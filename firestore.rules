@@ -28,6 +28,11 @@ rules_version = '2';
 //    - crm_pdfs/{docId}
 //    - crm_pdf_chunks/{docId}
 //    - crm_otps/{docId}
+//    - crm_policies/{docId}
+//      Policy database fields (server-managed):
+//        asegurado, rut, fono, correo, compania, ramo, polizaAntigua,
+//        polizaNueva, plan, riesgo, vigencia, primaAnual, primaMensual,
+//        cuotas, us, agente, observacion, plus ownerId.
 //
 // 3. Legacy MindJeanette collections (default-deny; must NOT use allow read, write: if true):
 //    - mindjeanette_state/{docId}
@@ -159,6 +164,10 @@ service cloud.firestore {
     }
 
     match /crm_otps/{docId} {
+      allow read, write: if false;
+    }
+
+    match /crm_policies/{docId} {
       allow read, write: if false;
     }
 

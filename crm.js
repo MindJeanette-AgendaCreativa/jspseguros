@@ -39,6 +39,7 @@ const state = {
   quotes: [],
   activities: [],
   leads: [],
+  policies: [],
   timezones: FALLBACK_TIMEZONES,
   resetToken: new URLSearchParams(window.location.search).get('reset') || '',
   pendingPdf: null
@@ -339,13 +340,25 @@ async function enterApp(user) {
    CARGA Y RENDER DE DATOS CRM
    ============================================================================ */
 async function loadAllData() {
-  const promises = [loadQuotes(), loadLeads()];
+  const promises = [loadQuotes(), loadLeads(), loadPolicies()];
   if (state.user?.role === 'admin') {
     promises.push(loadUsers());
   }
   await Promise.all(promises);
   populateTimezoneSelect();
   updateSchedulePreview();
+}
+
+async function loadPolicies() {
+  try {
+    const ownerFilter = state.user?.role === 'admin' ? ($('filter-owner')?.value || '') : '';
+    const url = ownerFilter ? `/api/crm/policies?ownerId=${encodeURIComponent(ownerFilter)}` : '/api/crm/policies';
+    const data = await apiJson(url);
+    state.policies = data.policies || [];
+    renderPoliciesTable();
+  } catch (err) {
+    console.warn('Error cargando base de datos:', err);
+  }
 }
 
 async function loadQuotes() {
@@ -650,6 +663,7 @@ function openDetailModal(quoteId) {
         <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:12px;">
           <button type="button" class="btn btn-accent btn-sm" id="dt-send-m2">Enviar Mail 2 ahora</button>
           <button type="button" class="btn btn-secondary btn-sm" id="dt-cancel-seq">Detener secuencia</button>
+          <button type="button" class="btn btn-primary btn-sm" id="dt-to-policy">Guardar en Base de Datos</button>
         </div>
       </div>
     </div>
@@ -726,6 +740,11 @@ function openDetailModal(quoteId) {
     showToast('Secuencia pendiente cancelada.');
     await loadQuotes();
     openDetailModal(quoteId);
+  };
+
+  $('dt-to-policy').onclick = () => {
+    $('detail-modal').close();
+    openPolicyModal(null, q);
   };
 
   $('dt-resched-btn').onclick = async () => {
@@ -901,6 +920,7 @@ function bindEvents() {
         else b.removeAttribute('aria-current');
       });
       $('panel-quotes').hidden = tab !== 'quotes';
+      $('panel-policies').hidden = tab !== 'policies';
       $('panel-leads').hidden = tab !== 'leads';
       $('panel-team').hidden = tab !== 'team';
     });
@@ -908,8 +928,9 @@ function bindEvents() {
 
   // Filtros
   $('quotes-search')?.addEventListener('input', renderQuotesTable);
+  $('policies-search')?.addEventListener('input', renderPoliciesTable);
   $('filter-status')?.addEventListener('change', renderQuotesTable);
-  $('filter-owner')?.addEventListener('change', loadQuotes);
+  $('filter-owner')?.addEventListener('change', () => { loadQuotes(); loadPolicies(); });
   $('btn-refresh-leads')?.addEventListener('click', loadLeads);
 
   // Abrir modal nueva cotización
@@ -1087,6 +1108,235 @@ function bindEvents() {
       showToast('Enlace de acceso enviado por correo.');
     }
   });
+
+  // Base de Datos de Pólizas (17 campos exactos)
+  $('btn-new-policy')?.addEventListener('click', () => openPolicyModal(null, null));
+  $('btn-import-policies')?.addEventListener('click', () => {
+    $('import-form').reset();
+    $('import-feedback').hidden = true;
+    $('import-preview-count').textContent = '';
+    $('import-modal').showModal();
+  });
+  $('btn-export-policies')?.addEventListener('click', exportPoliciesCsv);
+
+  $('policy-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pid = $('p-id').value.trim();
+    const payload = {
+      policyId: pid || undefined,
+      sourceQuoteId: $('p-source-quote-id').value.trim() || null,
+      asegurado: $('p-asegurado').value.trim(),
+      rut: $('p-rut').value.trim(),
+      fono: $('p-fono').value.trim(),
+      correo: $('p-correo').value.trim(),
+      compania: $('p-compania').value.trim(),
+      ramo: $('p-ramo').value.trim(),
+      polizaAntigua: $('p-antigua').value.trim(),
+      polizaNueva: $('p-nueva').value.trim(),
+      plan: $('p-plan').value.trim(),
+      riesgo: $('p-riesgo').value.trim(),
+      vigencia: $('p-vigencia').value.trim(),
+      primaAnual: $('p-anual').value.trim(),
+      primaMensual: $('p-mensual').value.trim(),
+      cuotas: $('p-cuotas').value.trim(),
+      us: $('p-us').value.trim(),
+      agente: $('p-agente').value.trim(),
+      observacion: $('p-observacion').value.trim()
+    };
+    try {
+      await apiJson('/api/crm/policies', {
+        method: pid ? 'PATCH' : 'POST',
+        body: JSON.stringify(payload)
+      });
+      $('policy-modal').close();
+      showToast('Registro guardado en Firebase.');
+      await loadPolicies();
+    } catch (err) {
+      showFeedback($('policy-form-feedback'), err.message, true);
+    }
+  });
+
+  $('policies-tbody')?.addEventListener('click', async (e) => {
+    const editBtn = e.target.closest('.btn-edit-policy');
+    if (editBtn) {
+      const p = state.policies.find((x) => x.id === editBtn.dataset.policyId);
+      if (p) openPolicyModal(p, null);
+      return;
+    }
+    const delBtn = e.target.closest('.btn-del-policy');
+    if (delBtn && confirm('¿Eliminar este registro de la base de datos?')) {
+      await apiJson('/api/crm/policies', {
+        method: 'PATCH',
+        body: JSON.stringify({ policyId: delBtn.dataset.policyId, action: 'delete' })
+      });
+      showToast('Registro eliminado.');
+      await loadPolicies();
+    }
+  });
+
+  $('import-raw-text')?.addEventListener('input', () => {
+    const rows = parseSpreadsheetRows($('import-raw-text').value);
+    $('import-preview-count').textContent = `${rows.length} fila(s) válidas detectadas.`;
+  });
+
+  $('import-form')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const rows = parseSpreadsheetRows($('import-raw-text').value);
+    if (rows.length === 0) {
+      showFeedback($('import-feedback'), 'No se detectaron filas válidas.', true);
+      return;
+    }
+    try {
+      const res = await apiJson('/api/crm/policies', {
+        method: 'POST',
+        body: JSON.stringify({ rows })
+      });
+      $('import-modal').close();
+      showToast(`Se importaron ${res.importedCount} registros a Firebase.`);
+      await loadPolicies();
+    } catch (err) {
+      showFeedback($('import-feedback'), err.message, true);
+    }
+  });
+}
+
+function renderPoliciesTable() {
+  const tbody = $('policies-tbody');
+  const empty = $('policies-empty');
+  if (!tbody) return;
+  const search = ($('policies-search')?.value || '').trim().toLowerCase();
+
+  const filtered = state.policies.filter((p) => {
+    if (!search) return true;
+    const hay = `${p.asegurado} ${p.rut} ${p.correo} ${p.compania} ${p.ramo} ${p.polizaAntigua} ${p.polizaNueva} ${p.agente}`.toLowerCase();
+    return hay.includes(search);
+  });
+
+  tbody.innerHTML = '';
+  if (empty) empty.hidden = filtered.length > 0;
+
+  for (const p of filtered) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><span class="cell-main">${escapeHtml(p.asegurado)}</span></td>
+      <td>${escapeHtml(p.rut)}</td>
+      <td>${escapeHtml(p.fono)}</td>
+      <td>${escapeHtml(p.correo)}</td>
+      <td>${escapeHtml(p.compania)}</td>
+      <td>${escapeHtml(p.ramo)}</td>
+      <td>${escapeHtml(p.polizaAntigua)}</td>
+      <td>${escapeHtml(p.polizaNueva)}</td>
+      <td>${escapeHtml(p.plan)}</td>
+      <td>${escapeHtml(p.riesgo)}</td>
+      <td>${escapeHtml(p.vigencia)}</td>
+      <td>${escapeHtml(p.primaAnual)}</td>
+      <td>${escapeHtml(p.primaMensual)}</td>
+      <td>${escapeHtml(p.cuotas)}</td>
+      <td>${escapeHtml(p.us)}</td>
+      <td>${escapeHtml(p.agente)}</td>
+      <td><span class="cell-sub">${escapeHtml(p.observacion)}</span></td>
+      <td>
+        <div style="display:flex; gap:6px;">
+          <button type="button" class="btn btn-secondary btn-sm btn-edit-policy" data-policy-id="${escapeHtml(p.id)}">Editar</button>
+          <button type="button" class="btn btn-ghost btn-sm btn-del-policy" data-policy-id="${escapeHtml(p.id)}">✕</button>
+        </div>
+      </td>
+    `;
+    tbody.appendChild(tr);
+  }
+}
+
+function openPolicyModal(existing = null, fromQuote = null) {
+  $('policy-form').reset();
+  $('policy-form-feedback').hidden = true;
+  $('p-id').value = existing ? existing.id : '';
+  $('p-source-quote-id').value = fromQuote ? fromQuote.id : (existing?.sourceQuoteId || '');
+
+  if (existing) {
+    $('p-asegurado').value = existing.asegurado || '';
+    $('p-rut').value = existing.rut || '';
+    $('p-fono').value = existing.fono || '';
+    $('p-correo').value = existing.correo || '';
+    $('p-compania').value = existing.compania || '';
+    $('p-ramo').value = existing.ramo || '';
+    $('p-antigua').value = existing.polizaAntigua || '';
+    $('p-nueva').value = existing.polizaNueva || '';
+    $('p-plan').value = existing.plan || '';
+    $('p-riesgo').value = existing.riesgo || '';
+    $('p-vigencia').value = existing.vigencia || '';
+    $('p-anual').value = existing.primaAnual || '';
+    $('p-mensual').value = existing.primaMensual || '';
+    $('p-cuotas').value = existing.cuotas || '';
+    $('p-us').value = existing.us || '';
+    $('p-agente').value = existing.agente || '';
+    $('p-observacion').value = existing.observacion || '';
+  } else if (fromQuote) {
+    $('p-asegurado').value = fromQuote.clientName || '';
+    $('p-fono').value = fromQuote.clientPhone || '';
+    $('p-correo').value = fromQuote.clientEmail || '';
+    $('p-ramo').value = fromQuote.insuranceType || '';
+    $('p-plan').value = fromQuote.quoteTitle || '';
+    $('p-vigencia').value = fromQuote.validityText || '';
+    $('p-mensual').value = fromQuote.premiumText || '';
+    $('p-agente').value = fromQuote.ownerName || state.user?.name || '';
+    $('p-observacion').value = fromQuote.notes || '';
+  } else {
+    $('p-agente').value = state.user?.name || '';
+  }
+  $('policy-modal').showModal();
+}
+
+function parseSpreadsheetRows(rawText) {
+  const lines = String(rawText || '').split(/\r?\n/).filter((l) => l.trim().length > 0);
+  const out = [];
+  for (const line of lines) {
+    const sep = line.includes('\t') ? '\t' : ';';
+    const cols = line.split(sep).map((c) => c.trim());
+    const first = (cols[0] || '').toUpperCase();
+    // Saltar encabezados si el usuario los copió junto con los datos
+    if (first === 'ASEGURADO' || first === 'POLIZA' || (!cols[0] && (cols[6] || '').toUpperCase() === 'POLIZA')) {
+      continue;
+    }
+    if (!cols[0]) continue;
+    out.push({
+      asegurado: cols[0] || '',
+      rut: cols[1] || '',
+      fono: cols[2] || '',
+      correo: cols[3] || '',
+      compania: cols[4] || '',
+      ramo: cols[5] || '',
+      polizaAntigua: cols[6] || '',
+      polizaNueva: cols[7] || '',
+      plan: cols[8] || '',
+      riesgo: cols[9] || '',
+      vigencia: cols[10] || '',
+      primaAnual: cols[11] || '',
+      primaMensual: cols[12] || '',
+      cuotas: cols[13] || '',
+      us: cols[14] || '',
+      agente: cols[15] || '',
+      observacion: cols[16] || ''
+    });
+  }
+  return out;
+}
+
+function exportPoliciesCsv() {
+  const headers = ['ASEGURADO', 'RUT', 'FONO', 'CORREO', 'COMPAÑÍA', 'RAMO', 'ANTIGUA', 'NUEVA', 'PLAN', 'RIESGO', 'VIGENCIA', 'ANUAL', 'MENSUAL', 'CUOTAS', 'U$', 'AGENTE', 'OBSERVACION'];
+  const esc = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const rows = [headers.join(',')];
+  for (const p of state.policies) {
+    rows.push([
+      p.asegurado, p.rut, p.fono, p.correo, p.compania, p.ramo, p.polizaAntigua, p.polizaNueva,
+      p.plan, p.riesgo, p.vigencia, p.primaAnual, p.primaMensual, p.cuotas, p.us, p.agente, p.observacion
+    ].map(esc).join(','));
+  }
+  const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `jsp-seguros-base-datos-${new Date().toISOString().slice(0, 10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 bootstrap();
