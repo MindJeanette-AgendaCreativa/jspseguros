@@ -8,6 +8,7 @@
  */
 const { getDb } = require('../_lib/firebaseAdmin');
 const { requireAuth, applySecurityHeaders } = require('../_lib/security');
+const { syncPoliciesToGoogleSheet, readPoliciesFromGoogleSheet } = require('../_lib/sheetsSync');
 
 function parseBody(req) {
   if (!req.body) return {};
@@ -64,6 +65,55 @@ module.exports = async function handler(req, res) {
 
     if (req.method === 'POST') {
       const body = parseBody(req);
+
+      // Sincronizar toda la cartera Firebase -> Google Sheet oficial de Jeanette (solo Admin)
+      if (body.action === 'sync_sheet') {
+        if (session.role !== 'admin') {
+          return res.status(403).json({ error: 'Solo Jeanette (Admin) puede sincronizar la planilla general de Drive.' });
+        }
+        const allSnap = await db.collection('crm_policies').limit(1000).get();
+        const allPolicies = allSnap.docs
+          .map((d) => ({ id: d.id, ...d.data() }))
+          .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+        const result = await syncPoliciesToGoogleSheet(allPolicies);
+        return res.status(200).json({ success: true, ...result });
+      }
+
+      // Importar filas nuevas desde Google Sheet de Drive -> Firebase (solo Admin)
+      if (body.action === 'pull_sheet') {
+        if (session.role !== 'admin') {
+          return res.status(403).json({ error: 'Solo Jeanette (Admin) puede importar desde la planilla general.' });
+        }
+        const sheetRows = await readPoliciesFromGoogleSheet();
+        if (sheetRows.length === 0) {
+          return res.status(200).json({ success: true, importedCount: 0 });
+        }
+        const existingSnap = await db.collection('crm_policies').limit(1000).get();
+        const existingKeys = new Set(existingSnap.docs.map((d) => {
+          const x = d.data();
+          return `${String(x.asegurado || '').toLowerCase()}|${String(x.rut || '').toLowerCase()}|${String(x.polizaNueva || x.polizaAntigua || '').toLowerCase()}`;
+        }));
+        const nowIso = new Date().toISOString();
+        const batch = db.batch();
+        let added = 0;
+        for (const r of sheetRows) {
+          const key = `${r.asegurado.toLowerCase()}|${r.rut.toLowerCase()}|${(r.polizaNueva || r.polizaAntigua || '').toLowerCase()}`;
+          if (existingKeys.has(key)) continue;
+          existingKeys.add(key);
+          const ref = db.collection('crm_policies').doc();
+          batch.set(ref, {
+            ...r,
+            ownerId: session.uid,
+            createdAt: nowIso,
+            updatedAt: nowIso
+          });
+          added++;
+          if (added >= 400) break;
+        }
+        if (added > 0) await batch.commit();
+        return res.status(200).json({ success: true, importedCount: added, totalInSheet: sheetRows.length });
+      }
+
       let owner = session;
 
       if (session.role === 'admin' && body.assignToUserId && body.assignToUserId !== session.uid) {

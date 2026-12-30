@@ -323,6 +323,8 @@ async function enterApp(user) {
   $('admin-team-metrics').hidden = !isAdmin;
   $('th-owner').hidden = !isAdmin;
   $('q-assign-wrap').hidden = !isAdmin;
+  if ($('btn-sync-sheet')) $('btn-sync-sheet').hidden = !isAdmin;
+  if ($('btn-pull-sheet')) $('btn-pull-sheet').hidden = !isAdmin;
 
   $('quotes-scope-subtitle').textContent = isAdmin
     ? 'Vista Administradora: ves tus cotizaciones y el desempeño completo de tu equipo.'
@@ -1118,6 +1120,29 @@ function bindEvents() {
     $('import-modal').showModal();
   });
   $('btn-export-policies')?.addEventListener('click', exportPoliciesCsv);
+  $('btn-sync-sheet')?.addEventListener('click', async () => {
+    try {
+      const res = await apiJson('/api/crm/policies', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'sync_sheet' })
+      });
+      showToast(`Planilla Drive actualizada (${res.syncedRows} filas).`);
+    } catch (err) {
+      alert(err.message);
+    }
+  });
+  $('btn-pull-sheet')?.addEventListener('click', async () => {
+    try {
+      const res = await apiJson('/api/crm/policies', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'pull_sheet' })
+      });
+      showToast(`Importadas ${res.importedCount} filas nuevas desde Drive.`);
+      await loadPolicies();
+    } catch (err) {
+      alert(err.message);
+    }
+  });
 
   $('policy-form')?.addEventListener('submit', async (e) => {
     e.preventDefault();
