@@ -282,11 +282,35 @@ module.exports = async function handler(req, res) {
     // 10. Evaluar resultados y registrar en memoria contra duplicados
     recentSubmissions.set(clientKey, Date.now());
 
+    // Respaldo servidor en Firestore para que aparezca inmediatamente en el CRM
+    let savedInCloud = false;
+    try {
+      const { getDb, FieldValue } = require('./_lib/firebaseAdmin');
+      const db = getDb();
+      await db.collection('solicitudes_web_jsp').add({
+        nombre: cleanName,
+        telefono: cleanPhone,
+        email: cleanEmail,
+        asunto: cleanSubject,
+        notas: cleanNotes,
+        origen: 'modal_asesoria_resend',
+        plataforma: 'segurosjsp.com',
+        estado: 'nuevo',
+        fecha: FieldValue.serverTimestamp(),
+        resendAdminId: adminResult.data?.id || null,
+        resendClientId: clientResult.data?.id || null
+      });
+      savedInCloud = true;
+    } catch (_) {
+      // Si Firebase Admin aún no está configurado, app.js mantiene fallback cliente
+    }
+
     const bothOk = adminResult.ok && clientResult.ok;
 
     if (bothOk) {
       return res.status(200).json({
         success: true,
+        savedInCloud,
         message: 'Tu solicitud ha sido enviada con éxito. Hemos enviado una confirmación a tu correo.',
         adminEmail: {
           sent: true,

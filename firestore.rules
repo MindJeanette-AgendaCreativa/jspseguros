@@ -1,0 +1,185 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model
+// ===============================================================
+//
+// Firebase Project: mindjeanette-agendacreativa
+//
+// This security rules prototype models the following collections:
+//
+// 1. Collection: solicitudes_web_jsp/{docId}
+//    Access: Unauthenticated public create ONLY (from segurosjsp.com / jspseguros.vercel.app);
+//            all client reads, updates, and deletes are denied (processed server-side via Admin SDK).
+//    Fields:
+//      - name:       string    (required, length 1..200)
+//      - phone:      string    (required, length 4..60)
+//      - email:      string    (required, length 5..200, valid email format)
+//      - subject:    string    (optional, length 0..200)
+//      - notes:      string    (optional, length 0..3000)
+//      - fecha:      timestamp (required, must equal request.time / serverTimestamp())
+//      - estado:     string    (required, must equal 'nuevo')
+//      - plataforma: string    (required, must be in ['segurosjsp.com', 'jspseguros.vercel.app'])
+//
+// 2. Server-only CRM collections (Admin SDK only; all client access denied):
+//    - crm_users/{docId}
+//    - crm_quotes/{docId}
+//    - crm_activities/{docId}
+//    - crm_pdfs/{docId}
+//    - crm_pdf_chunks/{docId}
+//    - crm_otps/{docId}
+//
+// 3. Legacy MindJeanette collections (default-deny; must NOT use allow read, write: if true):
+//    - mindjeanette_state/{docId}
+//    - mindjeanette_media/{docId}
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    // Check if the request comes from an authenticated Firebase Auth user
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    // Check if the authenticated user owns the resource by document ID
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    // Verify UID hasn't been tampered with on create
+    function uidUnchanged() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == request.auth.uid;
+    }
+
+    // Ensure UID field is not modified on update
+    function uidNotModified() {
+      return !('uid' in request.resource.data) ||
+        request.resource.data.uid == resource.data.uid;
+    }
+
+    // Validate required fields exist
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    // Validate that the document contains only the allowed fields
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Validate string length bounds
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    // Validate optional string (if present, must be a string within length bounds)
+    function isValidOptionalString(field, minLen, maxLen) {
+      return !(field in request.resource.data) ||
+        (request.resource.data[field] is string &&
+         request.resource.data[field].size() >= minLen &&
+         request.resource.data[field].size() <= maxLen);
+    }
+
+    // Validate email format
+    function isValidEmail(email) {
+      return email is string &&
+        email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidSolicitudWeb(data) {
+      let requiredFields = ['name', 'phone', 'email', 'fecha', 'estado', 'plataforma'];
+      let allowedFields = ['name', 'phone', 'email', 'subject', 'notes', 'fecha', 'estado', 'plataforma'];
+
+      return data.keys().hasAll(requiredFields) &&
+             data.keys().hasOnly(allowedFields) &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 200 &&
+             data.phone is string &&
+             data.phone.size() >= 4 &&
+             data.phone.size() <= 60 &&
+             data.email is string &&
+             data.email.size() >= 5 &&
+             data.email.size() <= 200 &&
+             isValidEmail(data.email) &&
+             (!('subject' in data) || (data.subject is string && data.subject.size() <= 200)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 3000)) &&
+             data.estado is string &&
+             data.estado == 'nuevo' &&
+             data.plataforma is string &&
+             data.plataforma in ['segurosjsp.com', 'jspseguros.vercel.app'] &&
+             data.fecha is timestamp &&
+             data.fecha == request.time;
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Public web lead intake from segurosjsp.com / jspseguros.vercel.app (write-only for clients).
+    // All reads, updates, and deletes are restricted to the trusted Vercel backend via Firebase Admin SDK.
+    match /solicitudes_web_jsp/{docId} {
+      allow create: if isValidSolicitudWeb(request.resource.data);
+      allow read, update, delete: if false;
+    }
+
+    // Server-only CRM collections: strictly accessed via Vercel Serverless Functions (Firebase Admin SDK).
+    // Direct client SDK access is completely blocked to prevent PII exposure and privilege escalation.
+    match /crm_users/{docId} {
+      allow read, write: if false;
+    }
+
+    match /crm_quotes/{docId} {
+      allow read, write: if false;
+    }
+
+    match /crm_activities/{docId} {
+      allow read, write: if false;
+    }
+
+    match /crm_pdfs/{docId} {
+      allow read, write: if false;
+    }
+
+    match /crm_pdf_chunks/{docId} {
+      allow read, write: if false;
+    }
+
+    match /crm_otps/{docId} {
+      allow read, write: if false;
+    }
+
+    // Legacy MindJeanette collections:
+    // Kept strictly locked down (default-deny) by default. Do NOT open these with `allow read, write: if true;`.
+    // Only enable client rules for `mindjeanette_state` and `mindjeanette_media` once MindJeanette
+    // is migrated to Firebase Authentication (with explicit owner/admin checks and schema validation),
+    // or access them exclusively from a trusted backend using Firebase Admin SDK.
+    match /mindjeanette_state/{docId} {
+      allow read, write: if false;
+    }
+
+    match /mindjeanette_media/{docId} {
+      allow read, write: if false;
+    }
+
+    // ===============================================================
+    // Default-Deny Catch-All
+    // ===============================================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

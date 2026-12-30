@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
+Disallow: /crm
+Disallow: /api/
 
 # Permitir a rastreadores de motores de búsqueda e Inteligencia Artificial
 User-agent: Googlebot

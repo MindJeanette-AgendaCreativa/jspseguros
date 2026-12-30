@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>CRM Cotizador · JSP Seguros</title>
+
+  <link rel="icon" type="image/png" sizes="64x64" href="/favicon-64.png?v=5" />
+  <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=5" />
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=5" />
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,500;1,6..72,500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <link rel="stylesheet" href="/crm.css?v=1.0" />
+</head>
+<body>
+  <a href="#crm-main" class="skip-link visually-hidden">Ir al contenido principal</a>
+
+  <!-- Vista Pública de Acceso / Activación -->
+  <div id="auth-shell" class="auth-shell" hidden>
+    <main class="auth-card">
+      <div class="auth-brand">
+        <img src="/logo-green-horizontal.png?v=5" alt="JSP Seguros" class="auth-logo" />
+        <span class="pill-badge">CRM Privado</span>
+      </div>
+
+      <!-- Diagnóstico si falta configurar variable de entorno -->
+      <section id="setup-diagnostics" class="diag-box" hidden aria-live="polite"></section>
+
+      <!-- Activación inicial exclusiva de Jeanette (cuando aún no hay Admin) -->
+      <section id="admin-setup-section" hidden>
+        <h1>Activar Acceso Administradora</h1>
+        <p class="auth-lead">
+          Primera configuración para <strong>Jeanette Salinas Ponce</strong>. Te enviaremos un código de seguridad único a <strong id="admin-hint-email">jsp.seguros.eirl@gmail.com</strong>.
+        </p>
+        <div class="auth-step-actions">
+          <button type="button" id="btn-send-admin-otp" class="btn btn-secondary btn-block">
+            Enviar código de verificación al correo de Jeanette
+          </button>
+        </div>
+
+        <form id="admin-activate-form" class="crm-form" novalidate>
+          <div class="field">
+            <label for="setup-otp">Código de 6 dígitos <span aria-hidden="true">*</span></label>
+            <input type="text" id="setup-otp" name="otpCode" inputmode="numeric" pattern="\d{6}" maxlength="6" placeholder="Ej: 482910" required />
+          </div>
+          <div class="field">
+            <label for="setup-name">Nombre Completo <span aria-hidden="true">*</span></label>
+            <input type="text" id="setup-name" name="name" value="Jeanette Salinas Ponce" autocomplete="name" required />
+          </div>
+          <div class="field">
+            <label for="setup-phone">WhatsApp Oficial <span aria-hidden="true">*</span></label>
+            <input type="tel" id="setup-phone" name="phone" value="+56 9 9617 3591" autocomplete="tel" required />
+          </div>
+          <div class="field">
+            <label for="setup-password">Crear Contraseña Admin (mín. 8 caracteres) <span aria-hidden="true">*</span></label>
+            <div class="password-wrap">
+              <input type="password" id="setup-password" name="password" minlength="8" autocomplete="new-password" required />
+              <button type="button" class="toggle-pwd-btn" data-toggle-pwd="setup-password" aria-pressed="false" aria-label="Mostrar contraseña">Ver</button>
+            </div>
+          </div>
+          <div id="setup-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+          <button type="submit" class="btn btn-accent btn-block">Activar CRM como Administradora</button>
+        </form>
+      </section>
+
+      <!-- Definir / Restablecer Contraseña por Enlace (?reset=...) -->
+      <section id="reset-password-section" hidden>
+        <h1>Definir Nueva Contraseña</h1>
+        <p class="auth-lead">Crea tu contraseña personal (mínimo 8 caracteres) para entrar al CRM de JSP Seguros.</p>
+        <form id="reset-complete-form" class="crm-form" novalidate>
+          <div class="field">
+            <label for="reset-new-password">Nueva Contraseña <span aria-hidden="true">*</span></label>
+            <div class="password-wrap">
+              <input type="password" id="reset-new-password" name="newPassword" minlength="8" autocomplete="new-password" required />
+              <button type="button" class="toggle-pwd-btn" data-toggle-pwd="reset-new-password" aria-pressed="false" aria-label="Mostrar contraseña">Ver</button>
+            </div>
+          </div>
+          <div id="reset-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+          <button type="submit" class="btn btn-accent btn-block">Guardar Contraseña y Entrar</button>
+          <button type="button" id="btn-back-to-login" class="btn btn-ghost btn-block">Volver a iniciar sesión</button>
+        </form>
+      </section>
+
+      <!-- Inicio de Sesión Estándar -->
+      <section id="login-section" hidden>
+        <h1>Ingresar al CRM</h1>
+        <p class="auth-lead">Acceso exclusivo para el equipo de JSP Seguros. Cada ejecutiva gestiona sus propias cotizaciones y clientes.</p>
+
+        <form id="login-form" class="crm-form" novalidate>
+          <div class="field">
+            <label for="login-email">Correo Electrónico <span aria-hidden="true">*</span></label>
+            <input type="email" id="login-email" name="email" autocomplete="username" spellcheck="false" placeholder="tu.correo@ejemplo.com" required />
+          </div>
+          <div class="field">
+            <label for="login-password">Contraseña <span aria-hidden="true">*</span></label>
+            <div class="password-wrap">
+              <input type="password" id="login-password" name="password" autocomplete="current-password" required />
+              <button type="button" class="toggle-pwd-btn" data-toggle-pwd="login-password" aria-pressed="false" aria-label="Mostrar contraseña">Ver</button>
+            </div>
+          </div>
+          <div id="login-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+          <button type="submit" class="btn btn-primary btn-block">Entrar al CRM</button>
+        </form>
+
+        <div class="auth-footer-links">
+          <button type="button" id="btn-forgot-password" class="link-btn">¿Olvidaste tu contraseña o es tu primer ingreso?</button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Espacio Privado CRM Autenticado -->
+  <div id="app-shell" class="app-shell" hidden>
+    <header class="crm-header">
+      <div class="container crm-header-inner">
+        <div class="crm-brand-group">
+          <img src="/logo-green-horizontal.png?v=5" alt="JSP Seguros" class="crm-logo" />
+          <span class="crm-badge-env">CRM Cotizador</span>
+        </div>
+
+        <nav aria-label="Secciones del CRM" class="crm-nav">
+          <button type="button" class="crm-tab active" data-tab="quotes" aria-current="page">Cotizaciones</button>
+          <button type="button" class="crm-tab" data-tab="leads">Solicitudes Web <span id="leads-count-pill" class="count-pill" hidden>0</span></button>
+          <button type="button" class="crm-tab" data-tab="team" id="tab-btn-team" hidden>Equipo (Admin)</button>
+        </nav>
+
+        <div class="crm-user-bar">
+          <div class="user-chip">
+            <span id="user-role-badge" class="role-badge">Ejecutiva</span>
+            <span id="user-name-label" class="user-name-text">—</span>
+          </div>
+          <button type="button" id="btn-new-quote-top" class="btn btn-accent btn-sm">+ Nueva Cotización</button>
+          <button type="button" id="btn-change-pwd" class="btn btn-ghost btn-sm" title="Cambiar contraseña">Clave</button>
+          <button type="button" id="btn-logout" class="btn btn-secondary btn-sm">Salir</button>
+        </div>
+      </div>
+    </header>
+
+    <main id="crm-main" class="container crm-main" tabindex="-1">
+      <!-- KPIs -->
+      <section aria-label="Resumen comercial" class="kpi-grid">
+        <article class="kpi-card">
+          <span class="kpi-label">Cotizaciones</span>
+          <strong class="kpi-value" id="kpi-total">0</strong>
+        </article>
+        <article class="kpi-card kpi-hot">
+          <span class="kpi-label">🔥 Me interesa</span>
+          <strong class="kpi-value" id="kpi-interested">0</strong>
+        </article>
+        <article class="kpi-card kpi-warn">
+          <span class="kpi-label">🔍 Evaluando</span>
+          <strong class="kpi-value" id="kpi-evaluating">0</strong>
+        </article>
+        <article class="kpi-card kpi-won">
+          <span class="kpi-label">🏆 Cerradas</span>
+          <strong class="kpi-value" id="kpi-won">0</strong>
+        </article>
+        <article class="kpi-card">
+          <span class="kpi-label">⏱️ Seguimiento activo</span>
+          <strong class="kpi-value" id="kpi-active-seq">0</strong>
+        </article>
+      </section>
+
+      <!-- TAB 1: COTIZACIONES -->
+      <section id="panel-quotes" class="crm-panel">
+        <div class="panel-toolbar">
+          <div>
+            <h1 class="panel-title">Pipeline de Cotizaciones</h1>
+            <p class="panel-sub" id="quotes-scope-subtitle">Mostrando tus cotizaciones y seguimientos automáticos.</p>
+          </div>
+
+          <div class="toolbar-controls">
+            <search>
+              <form id="quotes-search-form" class="search-form" onsubmit="return false;">
+                <label for="quotes-search" class="visually-hidden">Buscar cotizaciones</label>
+                <input type="search" id="quotes-search" placeholder="Buscar cliente, correo o seguro..." />
+              </form>
+            </search>
+
+            <div id="admin-owner-filter-wrap" hidden>
+              <label for="filter-owner" class="visually-hidden">Filtrar por ejecutiva</label>
+              <select id="filter-owner" class="control-select">
+                <option value="">Todo el equipo (Admin)</option>
+              </select>
+            </div>
+
+            <div>
+              <label for="filter-status" class="visually-hidden">Filtrar por estado</label>
+              <select id="filter-status" class="control-select">
+                <option value="">Todos los estados</option>
+                <option value="interested">🔥 Me interesa</option>
+                <option value="evaluating">🔍 Mirando opciones</option>
+                <option value="sent">📤 Enviada / En secuencia</option>
+                <option value="won">🏆 Cerrada (Ganada)</option>
+                <option value="not_interested_info">📩 No interesa (Pide info futura)</option>
+                <option value="not_interested_stop">🔕 Cerrada sin interés</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Desglose por ejecutiva (solo visible para Jeanette Admin) -->
+        <div id="admin-team-metrics" class="team-metrics-card" hidden>
+          <h2 class="section-mini-title">Rendimiento del Equipo</h2>
+          <div id="team-metrics-list" class="team-metrics-grid"></div>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="quotes-table-caption" class="table-wrapper">
+          <table class="crm-table">
+            <caption id="quotes-table-caption" class="visually-hidden">Listado de cotizaciones emitidas y estado de secuencia</caption>
+            <thead>
+              <tr>
+                <th scope="col">Cliente &amp; País</th>
+                <th scope="col">Seguro / Propuesta</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Secuencia (Horario Cliente)</th>
+                <th scope="col" class="col-owner" id="th-owner" hidden>Ejecutiva</th>
+                <th scope="col">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="quotes-tbody"></tbody>
+          </table>
+        </div>
+        <div id="quotes-empty" class="empty-state" hidden>
+          <p>Aún no hay cotizaciones registradas en esta vista.</p>
+          <button type="button" id="btn-empty-new-quote" class="btn btn-accent">Emitir primera cotización</button>
+        </div>
+      </section>
+
+      <!-- TAB 2: SOLICITUDES WEB -->
+      <section id="panel-leads" class="crm-panel" hidden>
+        <div class="panel-toolbar">
+          <div>
+            <h1 class="panel-title">Solicitudes desde segurosjsp.com</h1>
+            <p class="panel-sub">Prospectos entrantes de la web pública listos para asignar o cotizar.</p>
+          </div>
+          <button type="button" id="btn-refresh-leads" class="btn btn-secondary btn-sm">Actualizar</button>
+        </div>
+
+        <div tabindex="0" role="region" aria-labelledby="leads-table-caption" class="table-wrapper">
+          <table class="crm-table">
+            <caption id="leads-table-caption" class="visually-hidden">Solicitudes recibidas desde el sitio web</caption>
+            <thead>
+              <tr>
+                <th scope="col">Fecha</th>
+                <th scope="col">Prospecto</th>
+                <th scope="col">Interés / Detalle</th>
+                <th scope="col">Estado</th>
+                <th scope="col">Asignación</th>
+                <th scope="col">Acción</th>
+              </tr>
+            </thead>
+            <tbody id="leads-tbody"></tbody>
+          </table>
+        </div>
+        <div id="leads-empty" class="empty-state" hidden>
+          <p>No hay solicitudes web asignadas pendientes en este momento.</p>
+        </div>
+      </section>
+
+      <!-- TAB 3: EQUIPO (SOLO ADMIN JEANETTE) -->
+      <section id="panel-team" class="crm-panel" hidden>
+        <div class="panel-toolbar">
+          <div>
+            <h1 class="panel-title">Administración de Usuarios (Admin)</h1>
+            <p class="panel-sub">Crea y administra accesos para tu equipo. Cada ejecutiva verá únicamente sus propias ventas y actividades.</p>
+          </div>
+        </div>
+
+        <div class="team-layout">
+          <article class="card-panel">
+            <h2>Crear Nueva Ejecutiva</h2>
+            <form id="create-user-form" class="crm-form" novalidate>
+              <div class="field">
+                <label for="new-user-name">Nombre Completo <span aria-hidden="true">*</span></label>
+                <input type="text" id="new-user-name" name="name" placeholder="Ej: Camila Rojas" required />
+              </div>
+              <div class="field">
+                <label for="new-user-email">Correo Electrónico <span aria-hidden="true">*</span></label>
+                <input type="email" id="new-user-email" name="email" placeholder="camila@segurosjsp.com" spellcheck="false" required />
+              </div>
+              <div class="field">
+                <label for="new-user-phone">WhatsApp / Teléfono (para firma en sus correos)</label>
+                <input type="tel" id="new-user-phone" name="phone" placeholder="+56 9 8765 4321" />
+              </div>
+              <div class="field">
+                <label for="new-user-temp-pwd">Contraseña temporal (opcional; si lo dejas vacío se envía enlace de activación)</label>
+                <input type="text" id="new-user-temp-pwd" name="tempPassword" minlength="8" placeholder="Mínimo 8 caracteres (opcional)" />
+              </div>
+              <div class="field-check">
+                <input type="checkbox" id="new-user-send-invite" checked />
+                <label for="new-user-send-invite">Enviar invitación por correo automáticamente</label>
+              </div>
+              <div id="create-user-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+              <button type="submit" class="btn btn-accent btn-block">Crear Acceso Ejecutiva</button>
+            </form>
+          </article>
+
+          <article class="card-panel">
+            <h2>Equipo Registrado</h2>
+            <div tabindex="0" role="region" aria-label="Tabla de usuarios del CRM" class="table-wrapper">
+              <table class="crm-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Usuaria</th>
+                    <th scope="col">Rol</th>
+                    <th scope="col">Estado</th>
+                    <th scope="col">Acciones</th>
+                  </tr>
+                </thead>
+                <tbody id="team-tbody"></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- MODAL 1: EMITIR NUEVA COTIZACIÓN Y PROGRAMAR SEGUIMIENTO -->
+  <dialog id="quote-modal" class="crm-dialog" aria-labelledby="quote-modal-title">
+    <div class="dialog-head">
+      <h1 id="quote-modal-title">Emitir Cotización y Secuencia</h1>
+      <button type="button" class="dialog-close" command="close" commandfor="quote-modal" data-close-dialog="quote-modal" aria-label="Cerrar">&times;</button>
+    </div>
+    <form id="quote-form" class="crm-form dialog-body" novalidate>
+      <input type="hidden" id="q-source-lead-id" value="" />
+
+      <fieldset class="form-section">
+        <legend>1. Datos del Cliente y su Zona Horaria</legend>
+        <div class="grid-2">
+          <div class="field">
+            <label for="q-client-name">Nombre del Cliente <span aria-hidden="true">*</span></label>
+            <input type="text" id="q-client-name" required placeholder="Ej: Roberto Mendoza" autofocus />
+          </div>
+          <div class="field">
+            <label for="q-client-email">Correo del Cliente <span aria-hidden="true">*</span></label>
+            <input type="email" id="q-client-email" required spellcheck="false" placeholder="cliente@correo.com" />
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="q-client-phone">Teléfono / WhatsApp (detecta país al escribir +código)</label>
+            <input type="tel" id="q-client-phone" placeholder="+54 9 11... / +56 9..." />
+          </div>
+          <div class="field">
+            <label for="q-client-tz">País y Horario Local del Cliente <span aria-hidden="true">*</span></label>
+            <select id="q-client-tz" required></select>
+            <span id="q-client-local-clock" class="hint-text"></span>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>2. Detalle de Cotización (Texto y/o PDF)</legend>
+        <div class="grid-2">
+          <div class="field">
+            <label for="q-insurance-type">Seguro / Ramo <span aria-hidden="true">*</span></label>
+            <input type="text" id="q-insurance-type" list="insurance-types-list" required placeholder="Ej: RCI Mercosur, Auto Particular..." />
+            <datalist id="insurance-types-list">
+              <option value="Seguro Automotriz / Vehículos"></option>
+              <option value="RCI Mercosur"></option>
+              <option value="SOAPEX (Vehículo Extranjero en Chile)"></option>
+              <option value="Seguro Hogar y Patrimonio"></option>
+              <option value="Seguro de Vida y Personas"></option>
+              <option value="Seguro Salud / Complementario"></option>
+              <option value="Seguros Colectivos Empresas"></option>
+              <option value="Responsabilidad Civil / Pyme"></option>
+            </datalist>
+          </div>
+          <div class="field">
+            <label for="q-title">Título / Aseguradora de la Propuesta</label>
+            <input type="text" id="q-title" placeholder="Ej: Zurich Plan Full Deducible 5 UF" />
+          </div>
+        </div>
+
+        <div class="grid-3">
+          <div class="field">
+            <label for="q-premium">Valor / Prima Visible</label>
+            <input type="text" id="q-premium" placeholder="Ej: UF 1,45 / mes o USD 65" />
+          </div>
+          <div class="field">
+            <label for="q-amount-num">Monto numérico CRM (opcional)</label>
+            <input type="text" id="q-amount-num" inputmode="decimal" placeholder="Ej: 55000" />
+          </div>
+          <div class="field">
+            <label for="q-currency">Moneda</label>
+            <select id="q-currency">
+              <option value="CLP">CLP ($)</option>
+              <option value="UF">UF</option>
+              <option value="USD">USD</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="field">
+            <label for="q-validity">Vigencia de tarifa</label>
+            <input type="text" id="q-validity" value="15 días corridos" />
+          </div>
+          <div class="field" id="q-assign-wrap" hidden>
+            <label for="q-assign-owner">Emitir a nombre de (Admin)</label>
+            <select id="q-assign-owner"></select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="q-summary">Resumen de Coberturas / Texto en Pantalla</label>
+          <textarea id="q-summary" rows="3" placeholder="Indica coberturas principales, deducible, asistencia en ruta, forma de pago..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="q-notes">Mensaje personal de introducción (opcional)</label>
+          <textarea id="q-notes" rows="2" placeholder="Ej: Tal como conversamos hoy, te adjunto dos alternativas comparadas..."></textarea>
+        </div>
+
+        <div class="field">
+          <label for="q-pdf-file">Adjuntar Cotización en PDF (opcional, máx. 2.5 MB)</label>
+          <div class="pdf-upload-box">
+            <input type="file" id="q-pdf-file" accept="application/pdf,.pdf" />
+            <span id="q-pdf-status" class="hint-text">El PDF se adjuntará al Mail 1 y tendrá enlace de descarga segura en toda la secuencia.</span>
+            <button type="button" id="btn-clear-pdf" class="link-btn" hidden>Quitar PDF</button>
+          </div>
+        </div>
+      </fieldset>
+
+      <fieldset class="form-section">
+        <legend>3. Plazo de Seguimiento Automático (Regla 08:30 AM hora del cliente)</legend>
+        <div class="cadence-grid" role="radiogroup" aria-label="Tipo de cierre">
+          <label class="cadence-option">
+            <input type="radio" name="cadence" value="rapido" />
+            <span><strong>⚡ Cierre Rápido</strong><small>Mail 2: 4 hrs · Mail 3: 8 hrs</small></span>
+          </label>
+          <label class="cadence-option">
+            <input type="radio" name="cadence" value="medio" checked />
+            <span><strong>⏱️ Cierre Medio</strong><small>Mail 2: 24 hrs · Mail 3: 48 hrs</small></span>
+          </label>
+          <label class="cadence-option">
+            <input type="radio" name="cadence" value="largo" />
+            <span><strong>🗓️ Cierre Largo</strong><small>Mail 2: 48 hrs · Mail 3: 96 hrs</small></span>
+          </label>
+          <label class="cadence-option">
+            <input type="radio" name="cadence" value="personalizado" />
+            <span><strong>🎛️ Personalizado</strong><small>Tú defines las horas</small></span>
+          </label>
+        </div>
+
+        <div id="custom-hours-row" class="grid-2" hidden>
+          <div class="field">
+            <label for="q-delay-2">Mail 2 (horas desde envío)</label>
+            <input type="text" id="q-delay-2" inputmode="numeric" value="24" />
+          </div>
+          <div class="field">
+            <label for="q-delay-3">Mail 3 (horas desde envío)</label>
+            <input type="text" id="q-delay-3" inputmode="numeric" value="48" />
+          </div>
+        </div>
+
+        <div id="schedule-preview-box" class="schedule-preview" aria-live="polite"></div>
+      </fieldset>
+
+      <div id="quote-form-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="quote-modal">Cancelar</button>
+        <button type="submit" id="btn-submit-quote" class="btn btn-accent">Enviar Mail 1 y Programar Secuencia</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- MODAL 2: DETALLE DE COTIZACIÓN Y TIMELINE CRM -->
+  <dialog id="detail-modal" class="crm-dialog" aria-labelledby="detail-modal-title">
+    <div class="dialog-head">
+      <h1 id="detail-modal-title">Detalle de Cotización</h1>
+      <button type="button" class="dialog-close" data-close-dialog="detail-modal" aria-label="Cerrar">&times;</button>
+    </div>
+    <div id="detail-modal-body" class="dialog-body"></div>
+  </dialog>
+
+  <!-- MODAL 3: CAMBIO DE CONTRASEÑA / RECUPERACIÓN -->
+  <dialog id="pwd-modal" class="crm-dialog dialog-compact" aria-labelledby="pwd-modal-title">
+    <div class="dialog-head">
+      <h1 id="pwd-modal-title">Cambiar Contraseña</h1>
+      <button type="button" class="dialog-close" data-close-dialog="pwd-modal" aria-label="Cerrar">&times;</button>
+    </div>
+    <form id="change-pwd-form" class="crm-form dialog-body" novalidate>
+      <div class="field">
+        <label for="cp-new-pwd">Nueva Contraseña (mín. 8 caracteres) <span aria-hidden="true">*</span></label>
+        <div class="password-wrap">
+          <input type="password" id="cp-new-pwd" minlength="8" autocomplete="new-password" required autofocus />
+          <button type="button" class="toggle-pwd-btn" data-toggle-pwd="cp-new-pwd" aria-pressed="false" aria-label="Mostrar contraseña">Ver</button>
+        </div>
+      </div>
+      <div id="cp-feedback" class="form-feedback" role="status" aria-live="polite" hidden></div>
+      <div class="dialog-actions">
+        <button type="button" class="btn btn-secondary" data-close-dialog="pwd-modal">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Actualizar Contraseña</button>
+      </div>
+    </form>
+  </dialog>
+
+  <div id="crm-toast" class="crm-toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="/crm.js?v=1.0"></script>
+</body>
+</html>

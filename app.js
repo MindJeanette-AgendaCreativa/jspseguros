@@ -514,8 +514,8 @@ function initModals() {
             feedbackEl.style.display = 'block';
           }
 
-          // Mantener respaldo en Firebase de JSP Seguros
-          if (typeof window.saveWebLeadToFirebase === 'function') {
+          // Mantener respaldo en Firebase de JSP Seguros (solo si el servidor no lo guardó ya)
+          if (!result.savedInCloud && typeof window.saveWebLeadToFirebase === 'function') {
             try {
               window.saveWebLeadToFirebase({
                 nombre: name,
