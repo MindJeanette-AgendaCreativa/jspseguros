@@ -1093,7 +1093,8 @@ function bindEvents() {
         })
       });
       $('create-user-form').reset();
-      showFeedback($('create-user-feedback'), res.inviteSent ? 'Usuario creado e invitación enviada por correo.' : 'Usuario creado correctamente. Ya puede ingresar con el código asignado.', false);
+      $('new-user-send-invite').checked = true;
+      showFeedback($('create-user-feedback'), res.inviteSent ? 'Usuario creado. Le enviamos un correo con el enlace para que cree su propia contraseña.' : 'Usuario creado correctamente.', false);
       await loadUsers();
     } catch (err) {
       showFeedback($('create-user-feedback'), err.message, true);
