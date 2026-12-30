@@ -70,6 +70,9 @@ const translations = {
     wizard_b3: "Emisión digital inmediata enviada directamente a tu correo y WhatsApp.",
 
     wizard_form_title: "Solicitud Express RCI & SOAPEX",
+    wizard_label_name: "Nombre Completo *",
+    wizard_label_email: "Correo Electrónico *",
+    wizard_label_phone: "Teléfono / WhatsApp *",
     wizard_label_type: "¿Qué seguro necesitas?",
     wizard_opt_rci: "RCI Mercosur (Circulación en Sudamérica: Arg, Bra, Uru, Par, Bol)",
     wizard_opt_soapex: "SOAPEX (Vehículo extranjero ingresando a Chile)",
@@ -77,7 +80,8 @@ const translations = {
     wizard_label_vehicle: "Tipo de Vehículo",
     wizard_label_country: "País de Origen / Matrícula",
     wizard_label_duration: "Vigencia / Tiempo de Cobertura",
-    wizard_btn: "Solicitar Emisión con Jeanette",
+    wizard_btn: "Solicitar Cotización por Correo",
+    wizard_note_channel: "Envío directo al correo oficial de JSP Seguros · Recibirás confirmación en tu email",
 
     commitment_tag: "Nuestro Compromiso",
     commitment_title: "Cercanía, responsabilidad y protección oportuna",
@@ -171,6 +175,9 @@ const translations = {
     wizard_b3: "Instant digital policy delivered straight to your email and WhatsApp.",
 
     wizard_form_title: "Express RCI & SOAPEX Request",
+    wizard_label_name: "Full Name *",
+    wizard_label_email: "Email Address *",
+    wizard_label_phone: "Phone / WhatsApp *",
     wizard_label_type: "Select Insurance Coverage",
     wizard_opt_rci: "RCI Mercosur (South America transit: Arg, Bra, Uru, Par, Bol)",
     wizard_opt_soapex: "SOAPEX (Foreign vehicle entering Chile)",
@@ -178,7 +185,8 @@ const translations = {
     wizard_label_vehicle: "Vehicle Category",
     wizard_label_country: "Country of Registration / License Plate",
     wizard_label_duration: "Coverage Period / Duration",
-    wizard_btn: "Request Issuance with Jeanette",
+    wizard_btn: "Request Quote by Email",
+    wizard_note_channel: "Sent directly to JSP Seguros official email · You will receive a confirmation",
 
     commitment_tag: "Our Commitment",
     commitment_title: "Closeness, responsibility, and timely protection",
@@ -306,37 +314,112 @@ function initWizard() {
   const form = document.getElementById('express-wizard-form');
   if (!form) return;
 
-  form.addEventListener('submit', (e) => {
+  form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    const nameInput = document.getElementById('wizard-name');
+    const emailInput = document.getElementById('wizard-email');
+    const phoneInput = document.getElementById('wizard-phone');
     const typeSelect = document.getElementById('wizard-type');
     const vehicleSelect = document.getElementById('wizard-vehicle');
     const countryInput = document.getElementById('wizard-country');
     const durationSelect = document.getElementById('wizard-duration');
+    const hpInput = document.getElementById('wizard-hp');
+    const submitBtn = document.getElementById('wizard-submit-btn');
+    const feedbackEl = document.getElementById('wizard-feedback');
 
+    const name = nameInput ? nameInput.value.trim() : '';
+    const email = emailInput ? emailInput.value.trim() : '';
+    const phone = phoneInput ? phoneInput.value.trim() : '';
     const type = typeSelect ? typeSelect.value : 'RCI Mercosur';
     const vehicle = vehicleSelect ? vehicleSelect.value : 'Automóvil';
     const country = countryInput && countryInput.value.trim() ? countryInput.value.trim() : 'Extranjero';
     const duration = durationSelect ? durationSelect.value : '30 días';
+    const hp = hpInput ? hpInput.value : '';
 
-    // Registro automático en Firebase si está disponible
-    if (typeof window.saveWebLeadToFirebase === 'function') {
-      window.saveWebLeadToFirebase({
-        tipoSeguro: type,
-        vehiculo: vehicle,
-        paisMatricula: country,
-        duracion: duration,
-        origen: 'cotizador_express_rci_soapex'
+    if (feedbackEl) {
+      feedbackEl.style.display = 'none';
+      feedbackEl.innerHTML = '';
+    }
+
+    if (!name || !email || !phone) {
+      showToast(currentLang === 'es' ? "Por favor completa nombre, correo y teléfono." : "Please fill in name, email and phone.");
+      return;
+    }
+
+    const originalBtnHtml = submitBtn ? submitBtn.innerHTML : '';
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = currentLang === 'es' ? "Enviando solicitud..." : "Sending request...";
+    }
+
+    const notes = currentLang === 'es'
+      ? `Vehículo: ${vehicle} · País / Matrícula: ${country} · Vigencia: ${duration}`
+      : `Vehicle: ${vehicle} · Country / Plate: ${country} · Duration: ${duration}`;
+
+    try {
+      const response = await fetch('/api/contact', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          phone,
+          email,
+          subject: type,
+          notes,
+          _hp: hp
+        })
       });
-    }
+      const result = await response.json().catch(() => ({}));
 
-    let msg = "";
-    if (currentLang === 'es') {
-      msg = `Hola Jeanette! Necesito cotizar/emitir el seguro: ${type}. Tipo de vehículo: ${vehicle}, Matrícula/País: ${country}, Duración: ${duration}. ¿Podrías indicarme los pasos y costos?`;
-    } else {
-      msg = `Hello Jeanette! I would like to quote/issue the insurance: ${type}. Vehicle: ${vehicle}, Plate/Country: ${country}, Duration: ${duration}. Could you guide me with the steps and quote?`;
-    }
+      if (response.ok && result.success) {
+        if (feedbackEl) {
+          feedbackEl.className = 'feedback-alert-success';
+          feedbackEl.innerHTML = currentLang === 'es'
+            ? `<strong>¡Solicitud Express enviada con éxito!</strong><br>Enviamos confirmación a <strong>${escapeHtml(email)}</strong> y notificamos al correo oficial de JSP Seguros.`
+            : `<strong>Express request sent!</strong><br>Confirmation sent to <strong>${escapeHtml(email)}</strong> and JSP Seguros official inbox.`;
+          feedbackEl.style.display = 'block';
+        }
 
-    sendWhatsAppMessage(msg);
+        if (!result.savedInCloud && typeof window.saveWebLeadToFirebase === 'function') {
+          try {
+            window.saveWebLeadToFirebase({
+              nombre: name,
+              telefono: phone,
+              email,
+              asunto: type,
+              notas: notes,
+              tipoSeguro: type,
+              vehiculo: vehicle,
+              paisMatricula: country,
+              duracion: duration,
+              origen: 'cotizador_express_rci_soapex',
+              resendAdminId: result.adminEmail?.id || null,
+              resendClientId: result.clientEmail?.id || null
+            });
+          } catch (fbErr) {
+            console.warn('[Firebase] Registro no crítico:', fbErr);
+          }
+        }
+
+        showToast(currentLang === 'es'
+          ? "¡Solicitud enviada por correo! Revisa tu bandeja."
+          : "Request sent by email! Check your inbox.");
+        form.reset();
+      } else {
+        throw new Error(result.error || 'No se pudo enviar la solicitud.');
+      }
+    } catch (err) {
+      if (feedbackEl) {
+        feedbackEl.className = 'feedback-alert-error';
+        feedbackEl.textContent = err.message || (currentLang === 'es' ? 'Error al enviar solicitud.' : 'Error sending request.');
+        feedbackEl.style.display = 'block';
+      }
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = originalBtnHtml;
+      }
+    }
   });
 }
 
